@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.LinkAnnotation
@@ -233,10 +235,9 @@ fun MainActivity.MovieCard(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().padding(bottom = 15.dp)
             ) {
                 Text(
                     modifier = Modifier
@@ -255,7 +256,11 @@ fun MainActivity.MovieCard(
                 ) {
                     Text(
                         modifier = Modifier.align(Alignment.CenterVertically),
-                        text = if (sortType == SortType.POPULARITY) movie.popularity?.let { "${if (it > 0) it.toInt() else it.toString().take(4)}%"} ?: "" else formatDateInFrench(
+                        text = if (sortType == SortType.POPULARITY) movie.popularity?.let {
+                            "${
+                                if (it > 0) it.toInt() else it.toString().take(4)
+                            }%"
+                        } ?: "" else formatDateInFrench(
                             movie.release_date
                         )
                     )
@@ -263,7 +268,8 @@ fun MainActivity.MovieCard(
                         modifier = Modifier.align(Alignment.CenterVertically),
                         onClick = {
                             try {
-                                val url = "https://www.nzbindex.com/search?q=${movie.title}&minsize=600&sort=agedesc&max=50"
+                                val url =
+                                    "https://www.nzbindex.com/search?q=${movie.title}&minsize=600&sort=agedesc&max=50"
                                 val myIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                                 startActivity(myIntent)
                             } catch (e: ActivityNotFoundException) {
@@ -284,26 +290,42 @@ fun MainActivity.MovieCard(
                 }
             }
 
-
             Row(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 AsyncImage(
-                    model = "https://image.tmdb.org/t/p/w400" + movie.backdrop_path,
-                    contentDescription = "image du film",
-                    modifier = Modifier.width(120.dp)
+                    model = movie.backdrop_path?.let { "https://image.tmdb.org/t/p/w780$it" },
+                    contentDescription = "Image du film",
+                    modifier = Modifier
+                        .padding(start = 20.dp)
+                        .width(300.dp)
+                        .aspectRatio(16f / 9f)
+                        .background(Color.Cyan),
+                    contentScale = ContentScale.Crop
                 )
 
-                CardRight(
+                Row(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 5.dp),
-                    movie = movie
-                )
+                        .padding(start = 20.dp, end = 50.dp, top = 10.dp),
+                ) {
+                    Text(
+                        text = "Genre: ${movie.genre_names?.joinToString(", ")}"
+                    )
+                }
             }
+
+            CardRight(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 5.dp),
+                movie = movie
+            )
+
         }
     }
 }
+
 
 @Composable
 fun CardRight(
@@ -317,12 +339,9 @@ fun CardRight(
     Column(
         modifier = modifier
     ) {
-        Text(
-            modifier = Modifier.fillMaxWidth(),
-            text = "Genre: ${movie.genre_names?.joinToString(", ")}"
-        )
 
-        Spacer(modifier = Modifier.height(5.dp))
+
+        //Spacer(modifier = Modifier.height(5.dp))
 
         Text(
             modifier = Modifier.fillMaxWidth(),
