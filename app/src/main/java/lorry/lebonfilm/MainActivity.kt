@@ -26,7 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import lorry.lebonfilm._components.displayActor.DisplayedActor
+import lorry.lebonfilm._components.displayActor.DisplayedDatas
 import lorry.lebonfilm._tools.Logger
 import lorry.lebonfilm.ui.screens.Screens
 import org.koin.android.ext.android.inject
@@ -40,7 +40,7 @@ val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
 class MainActivity : ComponentActivity() {
 
-    val displayedActor: DisplayedActor by inject()
+    val displayedDatas: DisplayedDatas by inject()
     val logger: Logger by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {

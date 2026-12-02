@@ -15,7 +15,7 @@ class ActorFilmsManager {
     val repo: APIRepo by inject(APIRepo::class.java)
     val movieCount = mutableStateOf<Int?>(null)
 
-    suspend fun search(searchedActorId: Int?): ActorFilmsResponse? {
+    suspend fun search(searchedActorId: Int?): MoviesResponse? {
 
         if (searchedActorId == null)
             return null
@@ -30,7 +30,7 @@ class ActorFilmsManager {
                     }
                 }
 
-            var parsed: ActorFilmsResponse? = response.body()
+            var parsed: MoviesResponse? = response.body()
             movieCount.value = parsed?.total_results
 
             //2. autres pages en parallèle
@@ -48,7 +48,7 @@ class ActorFilmsManager {
                                             parameters.append("page", pageIndex.toString())
                                         }
                                     }
-                                val internalParsed: ActorFilmsResponse = internalResponse.body()
+                                val internalParsed: MoviesResponse = internalResponse.body()
                                 internalParsed.results ?: emptyList()
                             } catch (_: Exception) {
                                 emptyList()
@@ -118,7 +118,7 @@ class ActorFilmsManager {
 }
 
 @Serializable
-data class ActorFilmsResponse(
+data class MoviesResponse(
     val page: Int? = null,
     val results: List<CommonResponseBuilders.Movie>? = null,
     val total_pages: Int? = null,

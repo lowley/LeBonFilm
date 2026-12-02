@@ -58,14 +58,14 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat.startActivity
 import coil3.compose.AsyncImage
 import lorry.lebonfilm.MainActivity
-import lorry.lebonfilm._components.displayActor.DisplayedActor
+import lorry.lebonfilm._components.displayActor.DisplayedDatas
 import lorry.lebonfilm._repos.ActorFilmsManager
-import lorry.lebonfilm._repos.ActorFilmsResponse
+import lorry.lebonfilm._repos.MoviesResponse
 import lorry.lebonfilm._repos.CommonResponseBuilders
 import lorry.lebonfilm.colors
+import lorry.lebonfilm.ui.screens.MovieCard
 import org.koin.java.KoinJavaComponent.inject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -94,16 +94,7 @@ fun MainActivity.FilmsScreen(
     val movieCount = remember { actorFilmsManager.movieCount }
     val count = movieCount.value
 
-    val movies by produceState<ActorFilmsResponse?>(
-        initialValue = null,
-        key1 = displayedActor.actor?.id
-    ) {
-        val movies = actorFilmsManager.search(displayedActor.actor?.id)
-        value = movies
-    }
-
     var sortType by rememberSaveable { mutableStateOf(SortType.POPULARITY) }
-
 
     Column(
         modifier = Modifier
@@ -111,16 +102,15 @@ fun MainActivity.FilmsScreen(
             .padding(horizontal = 10.dp)
             .fillMaxWidth()
     ) {
-        if (displayedActor.actor == null) {
+        if (displayedDatas.name.isNullOrEmpty()) {
             Text(
                 text = "Aucun acteur selectionné",
                 fontWeight = Bold,
                 modifier = Modifier
             )
         } else {
-
             Text(
-                text = "${displayedActor.actor?.name}",
+                text = "${displayedDatas.name}",
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -137,7 +127,7 @@ fun MainActivity.FilmsScreen(
 //            )
         }
 
-        if (displayedActor.actor == null && movies != null) {
+        if (displayedDatas.name.isNullOrEmpty() && displayedDatas.movies != null) {
             Text(
                 text = "Aucun acteur selectionné",
                 fontWeight = Bold,
@@ -150,8 +140,8 @@ fun MainActivity.FilmsScreen(
                 .fillMaxWidth()
         ) {
             Text(
-                text = if (count != null) "$count films trouvés" else {
-                    if (movies != null) "Il n'y a aucun film trouvé" else ""
+                text = if (displayedDatas.movies?.count() != null) "${displayedDatas.movies?.count() ?: "0"} films trouvés" else {
+                    if (displayedDatas.movies != null) "Il n'y a aucun film trouvé" else ""
                 },
                 fontWeight = FontWeight.Normal,
                 modifier = Modifier
@@ -176,9 +166,9 @@ fun MainActivity.FilmsScreen(
         }
 
 
-        if (movies != null && count != null && count > 0) {
+        if (displayedDatas.movies != null && displayedDatas.movies!!.isNotEmpty()) {
             MovieZone(
-                movies,
+                displayedDatas.movies,
                 sortType
             )
         }
@@ -187,7 +177,7 @@ fun MainActivity.FilmsScreen(
 
 @Composable
 fun MainActivity.MovieZone(
-    movies: ActorFilmsResponse?,
+    movies: List<CommonResponseBuilders.Movie>?,
     sortType: SortType
 ) {
 
@@ -212,18 +202,19 @@ fun MainActivity.MovieZone(
                 .clip(RoundedCornerShape(8.dp))
                 .background(colors.secondary)
 
-            movies?.results
+            movies
                 ?.sortedWith { movie0, movie1 ->
                     if (sortType == SortType.POPULARITY)
                         -(movie0.popularity?.compareTo(movie1?.popularity ?: 0.0) ?: 0)
                     else
                         movie0.release_date?.compareTo(movie1?.release_date ?: "") ?: 0
                 }
-                ?.forEach { movie ->
+                ?.forEachIndexed { index, movie ->
                     MovieCard(
                         modifier = itemModifier,
                         movie = movie,
-                        sortType = sortType
+                        sortType = sortType,
+                        index = index
                     )
                 }
         }
@@ -235,6 +226,7 @@ fun MainActivity.MovieCard(
     modifier: Modifier = Modifier,
     movie: CommonResponseBuilders.Movie,
     sortType: SortType,
+    index: Int
 ) {
     Card(
         modifier = modifier,
@@ -319,8 +311,8 @@ fun CardRight(
     movie: CommonResponseBuilders.Movie
 ) {
 
-    val searchActor by inject<SearchActor>(SearchActor::class.java)
-    val displayedActor: DisplayedActor by inject(DisplayedActor::class.java)
+    val searchActor by inject<SearchThings>(SearchThings::class.java)
+    val displayedDatas: DisplayedDatas by inject(DisplayedDatas::class.java)
 
     Column(
         modifier = modifier
@@ -413,12 +405,13 @@ fun CardRight(
                                         ),
                                         linkInteractionListener = {
                                             searchActor.searchedActor.value = actor.name ?: ""
-                                            displayedActor.actor = CommonResponseBuilders.Actor(
-                                                id = actor.id,
-                                                name = actor.name ?: "",
-                                                profile_path = actor.profile_path,
-                                                gender = null,
-                                            )
+                                            displayedDatas.actorId = actor.id
+//                                                .actor = CommonResponseBuilders.Actor(
+//                                                id = actor.id,
+//                                                name = actor.name ?: "",
+//                                                profile_path = actor.profile_path,
+//                                                gender = null,
+//                                            )
                                         }
                                     )
                                 ) {

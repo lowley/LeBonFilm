@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation.Companion.keyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -25,24 +28,29 @@ import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import lorry.lebonfilm._components.displayActor.DisplayedActor
+import lorry.lebonfilm._components.displayActor.DisplayedDatas
 import lorry.lebonfilm.ui.screens.Screens.NavigationState
 import lorry.lebonfilm._repos.ActorManager
 import lorry.lebonfilm._repos.ActorResponse
+import lorry.lebonfilm._repos.MoviesResponse
 import lorry.lebonfilm.activityScope
 import lorry.lebonfilm.colors
 import org.koin.java.KoinJavaComponent.inject
 import kotlin.getValue
 
 
-class SearchActor {
+class SearchThings {
 
     var searchedActor: MutableState<String> = mutableStateOf("")
+    var searchedMovie: MutableState<String> = mutableStateOf("")
+    val actorManager: ActorManager by inject(ActorManager::class.java)
 
     @Composable
     fun SearchActorScreen(
@@ -50,7 +58,10 @@ class SearchActor {
         hideKeyboard: () -> Unit
     ) {
         searchedActor = rememberSaveable { mutableStateOf("") }
+        searchedMovie = rememberSaveable { mutableStateOf("") }
         var candidateActors: MutableState<ActorResponse?> =
+            rememberSaveable { mutableStateOf(null) }
+        var candidateMovies: MutableState<MoviesResponse?> =
             rememberSaveable { mutableStateOf(null) }
 
         Column(
@@ -58,9 +69,18 @@ class SearchActor {
                 .padding(padding)
                 .padding(horizontal = 10.dp)
         ) {
-            SearchActor(searchedActor, candidateActors, hideKeyboard)
+            SearchActor(searchedActor, candidateActors, hideKeyboard, candidateMovies)
+            Spacer(modifier = Modifier.height(5.dp))
+            SearchMovie(searchedMovie, candidateMovies, hideKeyboard, candidateActors)
             Spacer(modifier = Modifier.height(20.dp))
-            DisplayCandidates(candidateActors)
+
+            candidateActors.value?.let {
+                DisplayCandidateActors(candidateActors)
+            }
+            candidateMovies.value?.let {
+                DisplayCandidateMovies(candidateMovies)
+            }
+
         }
     }
 
@@ -68,7 +88,8 @@ class SearchActor {
     fun SearchActor(
         searchedActor: MutableState<String>,
         candidateActors: MutableState<ActorResponse?>,
-        hideKeyboard: () -> Unit
+        hideKeyboard: () -> Unit,
+        candidateMovies: MutableState<MoviesResponse?>
     ) {
         Column(
             modifier = Modifier
@@ -102,28 +123,95 @@ class SearchActor {
                     modifier = Modifier.padding(top = 5.dp)
                 )
 
-                SearchButton(searchedActor, candidateActors)
-                ClearButton(searchedActor, candidateActors)
+                SearchButton(searchedActor, {
+                    candidateActors.value = null
+                    candidateMovies.value = null
+                    candidateActors.value = actorManager.searchPerson(searchedActor.value)
+                })
+                ClearButton(searchedMovie, {
+                    candidateActors.value = null
+                })
+            }
+        }
+    }
+
+    @Composable
+    fun SearchMovie(
+        searchedMovie: MutableState<String>,
+        candidateMovies: MutableState<MoviesResponse?>,
+        hideKeyboard: () -> Unit,
+        candidateActors: MutableState<ActorResponse?>
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.secondary)
+                .padding(vertical = 10.dp, horizontal = 10.dp)
+        ) {
+            val displayedDatas: DisplayedDatas by inject(DisplayedDatas::class.java)
+            val navigationState: NavigationState by inject(NavigationState::class.java)
+
+            Text(
+                text = "Rechercher un film",
+                fontWeight = Bold,
+                modifier = Modifier
+            )
+
+            Row(
+                modifier = Modifier,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = CenterVertically
+            ) {
+                TextField(
+                    value = searchedMovie.value,
+                    onValueChange = { searchedMovie.value = it },
+                    //label = { Text("Acteur") },
+                    placeholder = @Composable { Text("Nom") },
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = colors.tertiary,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent
+                    ),
+                    modifier = Modifier.padding(top = 5.dp)
+                )
+
+
+                SearchButton(searchedMovie, {
+                    candidateActors.value = null
+                    candidateMovies.value = null
+                    displayedDatas.movies = actorManager.searchAny(searchedMovie.value)?.results
+                    displayedDatas.name = searchedMovie.value
+                    navigationState.currentScreen = Screens.listOfScreens
+                        .first { it.label == "Acteur" }
+
+                })
+                ClearButton(searchedMovie, {
+                    candidateMovies.value = null
+                })
             }
         }
     }
 
     @Composable
     private fun SearchButton(
-        searchedActor: MutableState<String>,
-        candidateActors: MutableState<ActorResponse?>
+        searchedStuff: MutableState<String>,
+        changeCandidates: suspend () -> Unit
     ) {
-        val actorManager: ActorManager by inject(ActorManager::class.java)
+        val clavier = LocalSoftwareKeyboardController.current
 
         Button(
             modifier = Modifier.padding(start = 5.dp),
             onClick = {
-                if (searchedActor.value.isEmpty())
+                if (searchedStuff.value.isEmpty())
                     return@Button
 
-                candidateActors.value = null
+
+                clavier?.hide()
                 activityScope.launch {
-                    candidateActors.value = actorManager.search(searchedActor.value)
+                    changeCandidates()
+                    //candidateActors.value = actorManager.searchPerson(searchedActor.value)
                 }
             }
         ) {
@@ -137,7 +225,7 @@ class SearchActor {
     @Composable
     private fun ClearButton(
         searchedActor: MutableState<String>,
-        candidateActors: MutableState<ActorResponse?>
+        changeCandidates: suspend () -> Unit
     ) {
         Button(
             modifier = Modifier.padding(start = 5.dp),
@@ -145,7 +233,7 @@ class SearchActor {
                 if (searchedActor.value.isEmpty())
                     return@Button
 
-                candidateActors.value = null
+
                 searchedActor.value = ""
             }
         ) {
@@ -158,10 +246,10 @@ class SearchActor {
     }
 
     @Composable
-    fun DisplayCandidates(
+    fun DisplayCandidateActors(
         candidateActors: MutableState<ActorResponse?>
     ) {
-        val displayedActor: DisplayedActor by inject(DisplayedActor::class.java)
+        val displayedActor: DisplayedDatas by inject(DisplayedDatas::class.java)
         val navigationState: NavigationState by inject(NavigationState::class.java)
 
         if (candidateActors.value != null) {
@@ -179,14 +267,14 @@ class SearchActor {
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
         ) {
-
             candidateActors.value?.results
                 ?.take(10)
                 ?.forEach { candidate ->
                     Card(
                         modifier = Modifier,
                         onClick = {
-                            displayedActor.actor = candidate
+                            displayedActor.actorId = candidate.id
+                            displayedActor.name = candidate.name
                             navigationState.currentScreen = Screens.listOfScreens
                                 .first { it.label == "Acteur" }
                         }
@@ -207,6 +295,61 @@ class SearchActor {
                                 )
                             }
 
+                            candidate.popularity?.let { popularity ->
+                                Text(
+                                    modifier = Modifier.padding(top = 0.dp),
+                                    text = "$popularity",
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                }
+        }
+    }
+
+    @Composable
+    fun DisplayCandidateMovies(
+        candidateMovies: MutableState<MoviesResponse?>
+    ) {
+        val displayedActor: DisplayedDatas by inject(DisplayedDatas::class.java)
+        val navigationState: NavigationState by inject(NavigationState::class.java)
+
+        if (candidateMovies.value != null) {
+            Text(
+                text = "Candidats",
+                fontWeight = Bold,
+                modifier = Modifier
+            )
+
+            Spacer(modifier = Modifier.height(5.dp))
+        }
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+        ) {
+            candidateMovies.value?.results
+                ?.take(10)
+                ?.forEach { candidate ->
+                    Card(
+                        modifier = Modifier,
+                        onClick = {
+                            displayedActor.actorId = candidate.id
+                            displayedActor.name = candidate.title
+                            navigationState.currentScreen = Screens.listOfScreens
+                                .first { it.label == "Acteur" }
+                        }
+                    ) {
+                        Text(
+                            modifier = Modifier.padding(bottom = 0.dp),
+                            text = candidate.title ?: "",
+                            fontSize = 16.sp,
+                            fontWeight = Bold
+                        )
+
+                        Column() {
                             candidate.popularity?.let { popularity ->
                                 Text(
                                     modifier = Modifier.padding(top = 0.dp),

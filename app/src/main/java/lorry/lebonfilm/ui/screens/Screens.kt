@@ -26,7 +26,7 @@ class Screens(
     }
 
     companion object {
-        val searchActor by KoinJavaComponent.inject<SearchActor>(SearchActor::class.java)
+        val searchActor by KoinJavaComponent.inject<SearchThings>(SearchThings::class.java)
         val tools by KoinJavaComponent.inject<Tools>(Tools::class.java)
 
         val CHERCHER = Screens(
